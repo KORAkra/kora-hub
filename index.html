@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KORA HUB — Multi-Chain Escrow & Layer-1 Factory</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Inter',system-ui,sans-serif}
+body{background:#04070e;color:#e2e8f0;padding:14px;max-width:560px;margin:auto}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #131d31}
+.brand{font-size:21px;font-weight:900;letter-spacing:1.5px;background:linear-gradient(90deg,#00e5ff,#00c875);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.badge{font-size:10px;background:rgba(0,255,157,.1);border:1px solid rgba(0,255,157,.3);color:#00ff9d;padding:4px 10px;border-radius:99px;margin-left:auto;font-weight:700}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tab{flex:1;padding:10px;border-radius:10px;background:#090f1d;border:1px solid #162238;color:#94a3b8;font-weight:700;font-size:12px;cursor:pointer;text-align:center}
+.tab.active{background:linear-gradient(90deg,rgba(0,229,255,.15),rgba(0,200,117,.15));border-color:#00e5ff;color:#fff}
+.card{background:#090f1d;border:1px solid #162238;border-radius:14px;padding:15px;margin-bottom:12px}
+.lbl{font-size:10.5px;color:#94a3b8;text-transform:uppercase;letter-spacing:.9px;font-weight:700;display:flex;justify-content:space-between}
+input,select{width:100%;background:#04070e;border:1px solid #162238;color:#fff;padding:10px;border-radius:9px;margin-top:8px;font-size:13px}
+.row{display:flex;gap:8px;margin-top:8px}
+button{cursor:pointer;border:0;border-radius:9px;padding:11px;font-weight:800;font-size:12px;width:100%;margin-top:9px}
+.btn-p{background:linear-gradient(90deg,#00e5ff,#00c875);color:#041019}
+.btn-s{background:#121c30;color:#e2e8f0;border:1px solid #1e2e4d}
+.item{background:#04070e;border:1px solid #162238;border-radius:10px;padding:11px;margin-top:8px}
+.it-top{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700}
+.it-sub{font-size:11px;color:#64748b;margin-top:4px;font-family:monospace;word-break:break-all}
+.tag{background:rgba(0,229,255,.12);color:#38bdf8;padding:2px 7px;border-radius:6px;font-size:10px}
+.price-box{font-size:22px;font-weight:900;color:#00ff9d;margin:6px 0}
+.note{font-size:11px;color:#64748b;line-height:1.4;margin-top:6px}
+.dd{position:relative;flex:1;margin-top:8px}.dd-btn{background:#04070e;border:1px solid #162238;color:#fff;padding:10px;border-radius:9px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:13px;font-weight:700}.dd-list{display:none;position:absolute;top:105%;left:0;right:0;background:#090f1d;border:1px solid #1e2e4d;border-radius:10px;z-index:50;overflow:hidden;box-shadow:0 10px 25px rgba(0,0,0,.7)}.dd-opt{padding:9px 11px;display:flex;align-items:center;gap:9px;font-size:12.5px;font-weight:700;cursor:pointer;border-bottom:1px solid #111a2e}.dd-opt:hover{background:#121c30}.coin-ic{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;color:#fff;flex-shrink:0}</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand">KORA HUB</div>
+  <div class="badge">8-CHAIN ESCROW & L1</div>
+</div>
+<div class="card">
+  <div class="lbl"><span>Your KORA Address</span><span id="balTxt">Balance: 0.0000 KRA</span></div>
+  <input id="userIn" value="KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726" onchange="sync()">
+  <div class="note" style="color:#38bdf8;font-family:monospace;word-break:break-all;margin-top:6px">Treasury: KORA_009CE827116456ABC48792DFCD5129C799728F <button type="button" onclick="navigator.clipboard?.writeText('KORA_009CE827116456ABC48792DFCD5129C799728F');alert('Treasury copied')" style="width:auto;padding:2px 8px;margin:0 0 0 6px;font-size:10px" class="btn-s">Copy</button></div>
+  <div class="row">
+    <input id="depHash" placeholder="Paste KRA deposit Tx Hash to credit">
+    <button class="btn-s" style="width:auto;padding:0 14px" onclick="acreditarKra()">+ Credit</button>
+  </div>
+  <div class="note" id="lastPrice">Last P2P trade: No trades yet</div>
+</div>
+<div class="tabs">
+  <div class="tab active" id="t1" onclick="verTab(1)">🛡️ P2P Escrow (8 Cryptos)</div>
+  <div class="tab" id="t2" onclick="verTab(2)">🚀 Layer-1 Factory (Curve)</div>
+</div>
+<div id="view1">
+  <div class="card">
+    <div class="lbl"><span>Sell KRA (Locked Collateral)</span><span>0% Custody</span></div>
+    <input id="sellKra" type="number" placeholder="KRA amount to sell (e.g. 50)">
+    <div class="row">
+      <input id="askQty" type="number" placeholder="Asking amount (e.g. 0.05)">
+      <input type="hidden" id="askTok" value="SOL"><div class="dd"><div class="dd-btn" onclick="toggleDd()"><span id="ddCur" style="display:flex;align-items:center;gap:8px"><svg viewBox="0 0 100 100" style="width:20px;height:20px;flex-shrink:0"><defs><linearGradient id="solG" x1="15%" y1="88%" x2="85%" y2="12%"><stop offset="0%" stop-color="#DC1FFF"/><stop offset="45%" stop-color="#4A90E2"/><stop offset="100%" stop-color="#00FFA3"/></linearGradient></defs><circle cx="50" cy="50" r="48" fill="#000"/><path d="M25 34 L35 23 H75 L65 34 Z M35 55.5 L25 44.5 H65 L75 55.5 Z M25 77 L35 66 H75 L65 77 Z" fill="url(#solG)"/></svg>SOL</span><span style="color:#64748b">▼</span></div><div class="dd-list" id="ddList"></div></div>
+    </div>
+    <input id="payAddr" placeholder="Your public payout address">
+    <button class="btn-p" onclick="crearEscrow()">🔒 Lock KRA & Publish Offer</button>
+  </div>
+  <div class="card">
+    <div class="lbl"><span>Live Protected Offers</span><span id="escCount">0 active</span></div>
+    <div id="escList"></div>
+  </div>
+</div>
+
+<div id="view2" style="display:none">
+  <div class="card">
+    <div class="lbl"><span>Launch New Layer-1 (Virtual Curve at 0)</span><span>Fee: 100 KRA</span></div>
+    <input id="chName" placeholder="Network name (e.g. WOLF CHAIN)">
+    <input id="chTick" placeholder="Ticker (e.g. WOLF)" maxlength="6">
+    <div class="row" style="align-items:center">
+      <label for="chLogoIn" class="btn-s" style="margin-top:8px;text-align:center;padding:10px;border-radius:9px;cursor:pointer;flex:1;font-size:12px;font-weight:700">🖼️ Select Coin Logo (Gallery)</label>
+      <img id="chLogoPrev" style="width:38px;height:38px;border-radius:50%;object-fit:cover;border:1px solid #1e2e4d;margin-top:8px;display:none">
+    </div>
+    <input id="chLogoIn" type="file" accept="image/*" style="display:none" onchange="prepLogo(this)">
+    <button class="btn-p" onclick="lanzarChain()">⚡ Create Layer-1 with Curve (100 KRA)</button>
+  </div>
+  <div class="card">
+    <div class="lbl"><span>Active Layer-1 Networks</span><span id="chCount">0 networks</span></div>
+    <div id="chList"></div>
+  </div>
+</div>
+
+<script>
+const api = (u, b) => fetch(u, b ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) } : undefined).then(r => r.json());
+const COINS=[{t:"SOL",n:"Solana",svg:`<svg viewBox="0 0 100 100" style="width:20px;height:20px;flex-shrink:0"><defs><linearGradient id="solG" x1="15%" y1="88%" x2="85%" y2="12%"><stop offset="0%" stop-color="#DC1FFF"/><stop offset="45%" stop-color="#4A90E2"/><stop offset="100%" stop-color="#00FFA3"/></linearGradient></defs><circle cx="50" cy="50" r="48" fill="#000"/><path d="M25 34 L35 23 H75 L65 34 Z M35 55.5 L25 44.5 H65 L75 55.5 Z M25 77 L35 66 H75 L65 77 Z" fill="url(#solG)"/></svg>`},{t:"USDC",n:"USD Coin",s:"$",c:"#2775CA"},{t:"USDT",n:"Tether",s:"₮",c:"#26A17B"},{t:"ETH",n:"Ethereum",s:"Ξ",c:"#627EEA"},{t:"BNB",n:"BNB Chain",s:"❖",c:"#F3BA2F"},{t:"POL",n:"Polygon",s:"∞",c:"#8247E5"},{t:"BTC",n:"Bitcoin",s:"₿",c:"#F7931A"},{t:"LTC",n:"Litecoin",s:"Ł",c:"#345D9D"}];
+const toggleDd=()=>{const l=document.getElementById("ddList");l.style.display=l.style.display==="block"?"none":"block"};
+const selCoin=t=>{const x=COINS.find(i=>i.t===t);document.getElementById("askTok").value=x.t;document.getElementById("ddCur").innerHTML=(x.svg||(x.svg||'<span class="coin-ic" style="background:'+x.c+'">'+x.s+'</span>'))+x.t;document.getElementById("ddList").style.display="none"};
+document.getElementById("ddList").innerHTML=COINS.map(x=>'<div class="dd-opt" onclick="selCoin(\''+x.t+'\')">'+(x.svg||'<span class="coin-ic" style="background:'+x.c+'">'+x.s+'</span>')+'<span>'+x.t+' <small style="color:#64748b;font-weight:500">('+x.n+')</small></span></div>').join("");
+const verTab = n => { document.getElementById("view1").style.display = n === 1 ? "block" : "none"; document.getElementById("view2").style.display = n === 2 ? "block" : "none"; document.getElementById("t1").className = "tab" + (n === 1 ? " active" : ""); document.getElementById("t2").className = "tab" + (n === 2 ? " active" : ""); };
+
+async function acreditarKra() {
+  const r = await api("/api/deposit/verify", { user: document.getElementById("userIn").value, txHash: document.getElementById("depHash").value });
+  if (!r.ok) return alert("Error: " + r.error);
+  document.getElementById("depHash").value = ""; alert("✔ Credited +" + r.credited + " real KRA."); sync();
+}
+async function crearEscrow() {
+  const r = await api("/api/escrow/create", { seller: document.getElementById("userIn").value, kraQty: document.getElementById("sellKra").value, askQty: document.getElementById("askQty").value, askToken: document.getElementById("askTok").value, payAddr: document.getElementById("payAddr").value });
+  if (!r.ok) return alert("Error: " + r.error);
+  alert("✔ KRA locked in Escrow."); sync();
+}
+async function comprarEscrow(id, payAddr, askQty, askTok) {
+  const txSig = prompt(`1) Send ${askQty} ${askTok} to:\n${payAddr}\n\n2) Paste the ${askTok} Transaction Hash / Signature here:`);
+  if (!txSig) return;
+  const r = await api("/api/escrow/fill", { id, buyer: document.getElementById("userIn").value, txSig });
+  if (!r.ok) return alert("❌ Verification failed: " + r.error);
+  alert("✔ Payment verified on " + askTok + ". KRA released!"); sync();
+}
+let chLogoData = "";
+function prepLogo(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  const img = new Image(), r = new FileReader();
+  r.onload = e => { img.src = e.target.result; };
+  img.onload = () => {
+    const cv = document.createElement("canvas"); cv.width = 96; cv.height = 96;
+    cv.getContext("2d").drawImage(img, 0, 0, 96, 96);
+    chLogoData = cv.toDataURL("image/webp", 0.8);
+    const pv = document.getElementById("chLogoPrev"); pv.src = chLogoData; pv.style.display = "block";
+  };
+  r.readAsDataURL(f);
+}
+async function lanzarChain() {
+  const r = await api("/api/chain/launch", { creator: document.getElementById("userIn").value, name: document.getElementById("chName").value, ticker: document.getElementById("chTick").value, logo: chLogoData });
+  if (!r.ok) return alert("Error: " + r.error);
+  alert("🚀 Layer-1 created. Download its node and trade its curve now."); sync();
+}
+async function swapChain(id, side) {
+  const amt = prompt(side === "BUY" ? "How many KRA do you want to invest?" : "How many tokens do you want to sell for KRA?");
+  if (!amt) return;
+  const r = await api("/api/chain/swap", { id, user: document.getElementById("userIn").value, side, amt });
+  if (!r.ok) return alert("Error: " + r.error);
+  sync();
+}
+async function sync() {
+  const st = await api("/api/state"), u = document.getElementById("userIn").value.trim();
+  const bal = st.users[u] ? st.users[u].bal : 0;
+  document.getElementById("balTxt").innerText = "Balance: " + bal.toFixed(4) + " KRA";
+  if (st.trades.length) { const t = st.trades[0]; document.getElementById("lastPrice").innerText = `Last P2P trade: 1 KRA = ${t.unitPrice.toFixed(6)} ${t.askToken}`; }
+  document.getElementById("escCount").innerText = st.escrows.length + " active";
+  document.getElementById("escList").innerHTML = st.escrows.map(e => `<div class="item"><div class="it-top"><span>Selling <b>${e.kraQty} KRA</b></span><span class="tag">Asking ${e.askQty} ${e.askToken}</span></div><div class="it-sub">Payout (${e.askToken}): ${e.payAddr}</div><button class="btn-s" onclick="comprarEscrow('${e.id}','${e.payAddr}',${e.askQty},'${e.askToken}')">Buy KRA (Verify ${e.askToken})</button></div>`).join("") || "<div class='note'>No locked offers yet.</div>";
+  document.getElementById("chCount").innerText = st.chains.length + " networks";
+  document.getElementById("chList").innerHTML = st.chains.map(c => { const p = (c.vKra / c.vTok).toFixed(6), hold = c.holders[u] || 0; return `<div class="item"><div class="it-top"><span style="display:flex;align-items:center;gap:8px">${c.logo ? '<img src="'+c.logo+'" style="width:26px;height:26px;border-radius:50%;object-fit:cover">' : '<span class="coin-ic" style="background:#00c875">'+c.ticker[0]+'</span>'}${c.name} (${c.ticker})</span><span class="tag">Reserve: ${c.realKra.toFixed(2)} KRA</span></div><div class="price-box">${p} KRA <span style="font-size:11px;color:#94a3b8">/ ${c.ticker}</span></div><div class="it-sub">Your position: ${hold.toFixed(2)} ${c.ticker} · <a href="/api/download/${c.id}" style="color:#00e5ff">📦 Download Full Package (.zip)</a></div><div class="row"><button class="btn-p" onclick="swapChain('${c.id}','BUY')">Buy ${c.ticker}</button><button class="btn-s" onclick="swapChain('${c.id}','SELL')">Sell for KRA</button></div></div>`; }).join("") || "<div class='note'>Launch the first Layer-1 with a virtual curve.</div>";
+}
+const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host);
+ws.onmessage = () => sync(); sync();
+</script>
+</body>
+</html>
