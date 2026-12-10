@@ -1,4 +1,26 @@
-const http = require("http"), https = require("https"), fs = require("fs"), crypto = require("crypto"), WS = require("ws"), AdmZip = require("adm-zip");
+const http = require("http"), https = require("https"), fs = require("fs"), crypto = require("crypto"), WS = require("ws");
+function makeZip(files) {
+  const crcT = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); crcT[i] = c; }
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = crcT[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const parts = [], dirs = []; let off = 0;
+  for (const [name, data] of files) {
+    const nb = Buffer.from(name, "utf8"), cr = crc32(data);
+    const lh = Buffer.alloc(30 + nb.length);
+    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt32LE(cr, 14);
+    lh.writeUInt32LE(data.length, 18); lh.writeUInt32LE(data.length, 22); lh.writeUInt16LE(nb.length, 26); nb.copy(lh, 30);
+    parts.push(lh, data);
+    const dh = Buffer.alloc(46 + nb.length);
+    dh.writeUInt32LE(0x02014b50, 0); dh.writeUInt16LE(20, 4); dh.writeUInt16LE(20, 6); dh.writeUInt32LE(cr, 16);
+    dh.writeUInt32LE(data.length, 20); dh.writeUInt32LE(data.length, 24); dh.writeUInt16LE(nb.length, 28);
+    dh.writeUInt32LE(off, 42); nb.copy(dh, 46); dirs.push(dh);
+    off += lh.length + data.length;
+  }
+  const cd = Buffer.concat(dirs), eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0); eocd.writeUInt16LE(files.length, 8); eocd.writeUInt16LE(files.length, 10);
+  eocd.writeUInt32LE(cd.length, 12); eocd.writeUInt32LE(off, 16);
+  return Buffer.concat([...parts, cd, eocd]);
+}
 const DB = "./ecosystem.json", TREASURY = "KORA_009CE827116456ABC48792DFCD5129C799728F";
 const KORA_NODE = process.env.KORA_NODE_URL || "http://localhost:3000";
 const MONEDAS = ["SOL", "USDC", "USDT", "ETH", "BNB", "POL", "BTC", "LTC"];
@@ -55,18 +77,15 @@ const srv = http.createServer((q, r) => {
       .replace(/KRA/g, ch.ticker)
       .replace(/>KORA</g, ">" + ch.name + "<")
       .replace(/KoraScan/g, ch.name + "Scan");
-    const zip = new AdmZip();
-    const nJs = fs.readFileSync("./templates/nodo.js", "utf8");
-    const iHtml = fs.readFileSync("./templates/index.html", "utf8");
-    const mJs = fs.readFileSync("./templates/bin/miner.js", "utf8");
-    const pkg = JSON.stringify({ name: ch.ticker.toLowerCase() + "-node", version: "1.0.0", main: "nodo.js", scripts: { start: "node nodo.js" }, dependencies: { bip39: "^3.1.0", ws: "^8.18.0" } }, null, 2);
+    const pkg = JSON.stringify({ name: ch.ticker.toLowerCase() + "-node", version: "1.0.0", main: "nodo.js", scripts: { start: "node nodo.js" }, dependencies: { bip39: "^3.1.0", ws: "^8.19.0" } }, null, 2);
     const rdm = "# " + ch.name + " (" + ch.ticker + ") — Sovereign Layer-1\n\nNetwork ID: `" + ch.id + "`\n\n## Quick Start\n1. `npm install`\n2. `node nodo.js`\n3. Open `http://localhost:3000`\n4. Terminal miner: `node bin/miner.js YOUR_" + ch.ticker + "_ADDRESS`\n";
-    zip.addFile("nodo.js", Buffer.from(pers(nJs), "utf8"));
-    zip.addFile("index.html", Buffer.from(pers(iHtml), "utf8"));
-    zip.addFile("bin/miner.js", Buffer.from(pers(mJs), "utf8"));
-    zip.addFile("package.json", Buffer.from(pkg, "utf8"));
-    zip.addFile("README.md", Buffer.from(rdm, "utf8"));
-    const buf = zip.toBuffer();
+    const buf = makeZip([
+      ["nodo.js", Buffer.from(pers(fs.readFileSync("./templates/nodo.js", "utf8")), "utf8")],
+      ["index.html", Buffer.from(pers(fs.readFileSync("./templates/index.html", "utf8")), "utf8")],
+      ["bin/miner.js", Buffer.from(pers(fs.readFileSync("./templates/bin/miner.js", "utf8")), "utf8")],
+      ["package.json", Buffer.from(pkg, "utf8")],
+      ["README.md", Buffer.from(rdm, "utf8")]
+    ]);
     r.writeHead(200, { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${ch.ticker.toLowerCase()}-layer1-package.zip"`, "Content-Length": buf.length });
     return r.end(buf);
   }

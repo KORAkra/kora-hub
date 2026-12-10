@@ -6,7 +6,6 @@
     "start": "node server.js"
   },
   "dependencies": {
-    "adm-zip": "^0.5.16",
-    "ws": "^8.18.0"
+    "ws": "^8.19.0"
   }
 }
