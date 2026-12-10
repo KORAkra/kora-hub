@@ -1,11 +1,12 @@
 {
-  "name": "kora-hub",
+  "name": "kora-node",
   "version": "1.0.0",
-  "main": "server.js",
+  "main": "nodo.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node nodo.js"
   },
   "dependencies": {
+    "bip39": "^3.1.0",
     "ws": "^8.19.0"
   }
 }
