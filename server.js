@@ -1,5 +1,5 @@
 const http = require("http"), https = require("https"), fs = require("fs"), crypto = require("crypto"), WS = require("ws");
-const DB = "./ecosystem.json", TREASURY = "KORA_009CE827116456ABC48792DFCD5129C799728F";
+const DB = "./ecosystem.json", TREASURY = "KORA_6160066FC411A1E9D20CB4D423C107A1325D6F";
 const KORA_NODE = process.env.KORA_NODE_URL || "http://localhost:3000";
 const MONEDAS = ["SOL", "USDC", "USDT", "ETH", "BNB", "POL", "BTC", "LTC"];
 const EVM_RPC = { ETH: "https://cloudflare-eth.com", BNB: "https://binance.org", POL: "https://polygon-rpc.com", USDT: "https://polygon-rpc.com" };
@@ -46,9 +46,15 @@ async function verificarPagoExterno(moneda, txId) {
   if (id.length < 32) return false;
   try {
     if (moneda === "SOL" || moneda === "USDC") {
-      const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getTransaction", params: [id, { encoding: "json", maxSupportedTransactionVersion: 0 }] });
-      const j = await fetchJson("https://solana.com", { method: "POST", headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) }, body });
-      return Boolean(j.result && j.result.meta && j.result.meta.err === null);
+      const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getTransaction", params: [id, { encoding: "json", commitment: "confirmed", maxSupportedTransactionVersion: 0 }] });
+      const rpcs = ["https://" + "api.mainnet-beta." + "solana.com", "https://" + "solana-rpc." + "publicnode.com"];
+      for (const rpc of rpcs) {
+        try {
+          const j = await fetchJson(rpc, { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": "Mozilla/5.0", "Content-Length": Buffer.byteLength(body) }, body });
+          if (j && j.result && j.result.meta && j.result.meta.err === null) return true;
+        } catch (e) {}
+      }
+      return false;
     }
     if (EVM_RPC[moneda]) {
       const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionReceipt", params: [id] });
