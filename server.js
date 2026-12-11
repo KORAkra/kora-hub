@@ -25,7 +25,7 @@ const DB = "./ecosystem.json", TREASURY = "KORA_009CE827116456ABC48792DFCD5129C7
 const KORA_NODE = process.env.KORA_NODE_URL || "http://localhost:3000";
 const MONEDAS = ["SOL", "USDC", "USDT", "ETH", "BNB", "POL", "BTC", "LTC"];
 const EVM_RPC = { ETH: "https://cloudflare-eth.com", BNB: "https://binance.org", POL: "https://polygon-rpc.com", USDT: "https://polygon-rpc.com" };
-let db = fs.existsSync(DB) ? JSON.parse(fs.readFileSync(DB, "utf8")) : { users: {}, usedKoraTxs: [], escrows: [], trades: [], chains: [] };
+let db = fs.existsSync(DB) ? JSON.parse(fs.readFileSync(DB, "utf8")) : { users: {}, usedKoraTxs: [], withdrawals: [], escrows: [], trades: [], chains: [] };
 const save = () => fs.writeFileSync(DB, JSON.stringify(db, null, 2));
 const uGet = u => (db.users[u] = db.users[u] || { bal: 0 });
 
@@ -94,6 +94,14 @@ const srv = http.createServer((q, r) => {
     q.on("end", async () => {
       try {
         const d = JSON.parse(bd);
+        if (q.url === "/api/withdraw/request") {
+          const user = String(d.user || "").trim(), amt = Number(d.amt);
+          if (!user.startsWith("KORA_") || user.length !== 43 || !(amt >= 1)) throw new Error("INVALID_ADDRESS_OR_MIN_1_KRA");
+          const u = uGet(user); if (u.bal < amt) throw new Error("INSUFFICIENT_KRA_BALANCE");
+          u.bal -= amt; db.withdrawals = db.withdrawals || [];
+          db.withdrawals.unshift({ id: crypto.randomUUID().slice(0, 8), to: user, amt, status: "PENDING_PAYOUT", ts: Date.now() });
+          save(); bc(); r.writeHead(200, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok: true }));
+        }
         if (q.url === "/api/deposit/verify") {
           const user = String(d.user || "").trim(), txHash = String(d.txHash || "").trim().toLowerCase();
           if (!user || txHash.length !== 64) throw new Error("HASH_KORA_INVALIDO");
@@ -130,26 +138,33 @@ const srv = http.createServer((q, r) => {
           if (!creator || !name || !ticker) throw new Error("CAMPOS_REQUERIDOS");
           const u = uGet(creator); if (u.bal < 100) throw new Error("REQUIERE_100_KRA_REALES");
           u.bal -= 100; uGet(TREASURY).bal += 100;
-          const vKra = 500, vTok = 1000000;
-          db.chains.unshift({ id: ticker + "-MAINNET-" + crypto.randomUUID().slice(0, 4).toUpperCase(), name, ticker, logo, creator, vKra, vTok, realKra: 0, k: vKra * vTok, holders: {}, history: [vKra / vTok], ts: Date.now() });
+          const vKra = 500, vTok = 10500000;
+          db.chains.unshift({ id: ticker + "-MAINNET-" + crypto.randomUUID().slice(0, 4).toUpperCase(), name, ticker, logo, creator, vKra, vTok, realKra: 0, k: vKra * vTok, holders: {}, history: [vKra / vTok], tape: [], ts: Date.now() });
           save(); bc(); r.writeHead(200, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok: true }));
         }
         if (q.url === "/api/chain/swap") {
           const user = String(d.user || "").trim(), ch = db.chains.find(c => c.id === d.id), side = d.side, amt = Number(d.amt);
           if (!user || !ch || !(amt > 0)) throw new Error("SWAP_INVALIDO");
           const u = uGet(user); ch.holders[user] = ch.holders[user] || 0;
+          let txKra = 0, txTok = 0;
           if (side === "BUY") {
             if (u.bal < amt) throw new Error("KRA_INSUFICIENTE");
             const fee = amt * 0.01, netKra = amt - fee, newVKra = ch.vKra + netKra, newVTok = ch.k / newVKra, outTok = ch.vTok - newVTok;
             u.bal -= amt; uGet(TREASURY).bal += fee; ch.vKra = newVKra; ch.vTok = newVTok; ch.realKra += netKra; ch.holders[user] += outTok;
+            txKra = amt; txTok = outTok;
           } else {
             if (ch.holders[user] < amt) throw new Error("TOKENS_INSUFICIENTES");
             const newVTok = ch.vTok + amt, newVKra = ch.k / newVTok, grossKra = ch.vKra - newVKra;
             if (grossKra > ch.realKra) throw new Error("RESERVA_INSUFICIENTE");
             const fee = grossKra * 0.01, netKra = grossKra - fee;
             ch.holders[user] -= amt; ch.vTok = newVTok; ch.vKra = newVKra; ch.realKra -= grossKra; u.bal += netKra; uGet(TREASURY).bal += fee;
+            txKra = netKra; txTok = amt;
           }
-          ch.history.push(ch.vKra / ch.vTok); ch.history = ch.history.slice(-30);
+          const pNow = ch.vKra / ch.vTok;
+          ch.history.push(pNow); ch.history = ch.history.slice(-40);
+          ch.tape = ch.tape || [];
+          ch.tape.unshift({ side, user, kra: txKra, tok: txTok, price: pNow, ts: Date.now() });
+          ch.tape = ch.tape.slice(0, 20);
           save(); bc(); r.writeHead(200, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok: true }));
         }
       } catch (e) { r.writeHead(400, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok: false, error: e.message })); }
