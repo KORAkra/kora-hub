@@ -139,7 +139,7 @@ async function sync(){const st=await api("/api/state");stCache=st;const u=docume
     return '<div class="item"><div class="it-top" style="cursor:pointer;user-select:none;-webkit-user-select:none" onclick="toggleExp(\''+o.id+'\')"><span style="display:flex;align-items:center;gap:8px">'+ic+'<b>'+o.tick+' Explorer</b> <small style="color:#64748b">('+o.name+')</small></span><span class="tag">'+tr.length+' trades '+(isOpen?'▲':'▼')+'</span></div>'+(isOpen?'<div>'+rows+'</div>':'')+'</div>';
   }).join("");
   document.getElementById("chCount").innerText=(st.chains||[]).length+" networks";document.getElementById("chList").innerHTML=(st.chains||[]).map(c=>`<div class="item"><div class="it-top"><span style="display:flex;align-items:center;gap:8px">${c.logo?'<img src="'+c.logo+'" style="width:26px;height:26px;border-radius:50%;object-fit:cover">':'<span class="coin-ic" style="background:#00c875">'+c.ticker[0]+'</span>'}${c.name} (${c.ticker})</span><span class="tag">${c.id}</span></div><a href="/api/download/${c.id}" style="display:block;text-align:center;text-decoration:none;background:#121c30;border:1px solid #1e2e4d;color:#00e5ff;padding:9px;border-radius:8px;font-size:11.5px;font-weight:700;margin-top:9px">📦 Download Full Layer-1 Package (.zip)</a></div>`).join("")||"<div class='note'>Launch the first sovereign Layer-1 network.</div>"}
-const ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host);ws.onmessage=()=>sync();sync();
+const ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host);ws.onmessage=()=>sync();setInterval(sync,5000);sync();
 </script>
 </body>
 </html>
