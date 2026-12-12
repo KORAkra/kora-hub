@@ -96,8 +96,10 @@ const srv = http.createServer((q, r) => {
           const user = String(d.user || "").trim(), amt = Number(d.amt);
           if (!user.startsWith("KORA_") || user.length !== 43 || !(amt >= 1)) throw new Error("INVALID_ADDRESS_OR_MIN_1_KRA");
           const u = uGet(user); if (u.bal < amt) throw new Error("INSUFFICIENT_KRA_BALANCE");
-          u.bal -= amt; db.withdrawals = db.withdrawals || [];
-          db.withdrawals.unshift({ id: crypto.randomUUID().slice(0, 8), to: user, amt, status: "PENDING_PAYOUT", ts: Date.now() });
+          const fee = amt * 0.01, netAmt = amt - fee;
+          u.bal -= amt; uGet(TREASURY).bal += fee;
+          db.withdrawals = db.withdrawals || [];
+          db.withdrawals.unshift({ id: crypto.randomUUID().slice(0, 8), to: user, grossAmt: amt, fee, netAmt, status: "PENDING_PAYOUT", ts: Date.now() });
           save(); bc(); r.writeHead(200, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok: true }));
         }
         if (q.url === "/api/deposit/verify") {
@@ -117,7 +119,14 @@ const srv = http.createServer((q, r) => {
           if (!seller || !MONEDAS.includes(askToken) || payAddr.length < 20 || !(kraQty > 0) || !(askQty > 0)) throw new Error("INVALID_DATA");
           let sellTicker = "KRA";
           if (sellAsset === "KRA") { const u = uGet(seller); if (u.bal < kraQty) throw new Error("INSUFFICIENT_KRA"); u.bal -= kraQty; }
-          else { const ch = db.chains.find(c => c.id === sellAsset); if (!ch) throw new Error("CHAIN_NOT_FOUND"); sellTicker = ch.ticker; }
+          else {
+            const ch = db.chains.find(c => c.id === sellAsset);
+            if (!ch) throw new Error("CHAIN_NOT_FOUND");
+            const feeKra = kraQty * 0.01, u = uGet(seller);
+            if (u.bal < feeKra) throw new Error("INSUFFICIENT_KRA_FOR_1PCT_FEE");
+            u.bal -= feeKra; uGet(TREASURY).bal += feeKra;
+            sellTicker = ch.ticker;
+          }
           db.escrows.unshift({ id: crypto.randomUUID().slice(0, 8), seller, payAddr, sellAsset, sellTicker, kraQty, askQty, askToken, status: "LOCKED", ts: Date.now() });
           save(); bc(); r.writeHead(200, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok: true }));
         }
@@ -128,7 +137,10 @@ const srv = http.createServer((q, r) => {
           const esc = db.escrows[idx]; if (esc.seller === buyer) throw new Error("NO_SELF_BUY");
           if (db.trades.some(t => t.txSig === txSig)) throw new Error("PAYMENT_HASH_ALREADY_USED");
           if (!(await verificarPagoExterno(esc.askToken, txSig))) throw new Error("PAYMENT_NOT_CONFIRMED_ON_" + esc.askToken);
-          if (!esc.sellAsset || esc.sellAsset === "KRA") { uGet(buyer).bal += esc.kraQty; }
+          if (!esc.sellAsset || esc.sellAsset === "KRA") {
+            const fee = esc.kraQty * 0.01, netKra = esc.kraQty - fee;
+            uGet(buyer).bal += netKra; uGet(TREASURY).bal += fee;
+          }
           db.escrows.splice(idx, 1);
           db.trades.unshift({ sellAsset: esc.sellAsset || "KRA", sellTicker: esc.sellTicker || "KRA", kraQty: esc.kraQty, askQty: esc.askQty, askToken: esc.askToken, unitPrice: esc.askQty / esc.kraQty, seller: esc.seller, buyer, txSig, ts: Date.now() });
           db.trades = db.trades.slice(0, 80); save(); bc();
