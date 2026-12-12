@@ -130,6 +130,14 @@ const srv = http.createServer((q, r) => {
           db.escrows.unshift({ id: crypto.randomUUID().slice(0, 8), seller, payAddr, sellAsset, sellTicker, kraQty, askQty, askToken, status: "LOCKED", ts: Date.now() });
           save(); bc(); r.writeHead(200, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok: true }));
         }
+        if (q.url === "/api/escrow/cancel") {
+          const user = String(d.user || "").trim(), idx = db.escrows.findIndex(e => e.id === d.id && e.status === "LOCKED");
+          if (idx === -1) throw new Error("OFFER_NOT_FOUND");
+          const esc = db.escrows[idx]; if (esc.seller !== user) throw new Error("NOT_YOUR_OFFER");
+          if (!esc.sellAsset || esc.sellAsset === "KRA") uGet(user).bal += esc.kraQty;
+          db.escrows.splice(idx, 1); save(); bc();
+          r.writeHead(200, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok: true }));
+        }
         if (q.url === "/api/escrow/fill") {
           const buyer = String(d.buyer || "").trim(), txSig = String(d.txSig || "").trim();
           const idx = db.escrows.findIndex(e => e.id === d.id && e.status === "LOCKED");
