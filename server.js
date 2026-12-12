@@ -46,6 +46,29 @@ function fetchJson(url, opts, depth = 0) {
   });
 }
 
+let usdCache = { ts: 0, p: { USDC: 1, USDT: 1, SOL: 150, ETH: 3000, BNB: 600, POL: 0.5, BTC: 95000, LTC: 100 } };
+async function getUsdPrice(tok) {
+  if (tok === "USDC" || tok === "USDT") return 1;
+  if (Date.now() - usdCache.ts > 60000) {
+    try {
+      const url = "https://" + "api." + "coingecko.com" + "/api/v3/simple/price?ids=solana,ethereum,binancecoin,polygon-ecosystem-token,bitcoin,litecoin&vs_currencies=usd";
+      const j = await fetchJson(url);
+      if (j) {
+        usdCache = { ts: Date.now(), p: {
+          USDC: 1, USDT: 1,
+          SOL: j.solana?.usd || usdCache.p.SOL,
+          ETH: j.ethereum?.usd || usdCache.p.ETH,
+          BNB: j.binancecoin?.usd || usdCache.p.BNB,
+          POL: j["polygon-ecosystem-token"]?.usd || usdCache.p.POL,
+          BTC: j.bitcoin?.usd || usdCache.p.BTC,
+          LTC: j.litecoin?.usd || usdCache.p.LTC
+        }};
+      }
+    } catch (e) {}
+  }
+  return usdCache.p[tok] || 1;
+}
+
 async function verificarPagoExterno(moneda, txId) {
   const id = String(txId || "").trim();
   if (id.length < 32) return false;
