@@ -27,15 +27,20 @@ function makeZip(files) {
   eocd.writeUInt32LE(cd.length, 12); eocd.writeUInt32LE(off, 16);
   return Buffer.concat([...parts, cd, eocd]);
 }
-function fetchJson(url, opts) {
+function fetchJson(url, opts, depth = 0) {
   return new Promise((resolve, reject) => {
     const lib = url.startsWith("https") ? https : http;
-    const req = lib.request(url, opts || { method: "GET", headers: { "User-Agent": "KoraHub/1.0" } }, res => {
+    const baseH = { "User-Agent": "Mozilla/5.0", "Accept": "application/json" };
+    const reqOpts = opts ? { ...opts, headers: { ...baseH, ...(opts.headers || {}) } } : { method: "GET", headers: baseH };
+    const req = lib.request(url, reqOpts, res => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && depth < 3) {
+        return resolve(fetchJson(res.headers.location, opts, depth + 1));
+      }
       let d = ""; res.on("data", c => d += c);
       res.on("end", () => { try { resolve(JSON.parse(d)); } catch (e) { reject(e); } });
     });
     req.on("error", reject);
-    req.setTimeout(7000, () => { req.destroy(); reject(new Error("TIMEOUT")); });
+    req.setTimeout(8000, () => { req.destroy(); reject(new Error("TIMEOUT")); });
     if (opts && opts.body) req.write(opts.body);
     req.end();
   });
@@ -61,8 +66,8 @@ async function verificarPagoExterno(moneda, txId) {
       const j = await fetchJson(EVM_RPC[moneda], { method: "POST", headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) }, body });
       return Boolean(j.result && j.result.status === "0x1");
     }
-    if (moneda === "BTC") { const j = await fetchJson("https://mempool.space" + id); return Boolean(j && j.txid === id); }
-    if (moneda === "LTC") { const j = await fetchJson("https://litecoinspace.org" + id); return Boolean(j && j.txid === id); }
+    if (moneda === "BTC") { const j = await fetchJson("https://mempool.space" + "/api" + "/tx/" + id.toLowerCase()); return Boolean(j && j.txid === id.toLowerCase().toLowerCase()); }
+    if (moneda === "LTC") { const j = await fetchJson("https://litecoinspace.org" + "/api" + "/tx/" + id.toLowerCase()); return Boolean(j && j.txid === id); }
   } catch (e) { return false; }
   return false;
 }
@@ -129,6 +134,21 @@ const srv = http.createServer((q, r) => {
           }
           db.escrows.unshift({ id: crypto.randomUUID().slice(0, 8), seller, payAddr, sellAsset, sellTicker, kraQty, askQty, askToken, status: "LOCKED", ts: Date.now() });
           save(); bc(); r.writeHead(200, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok: true }));
+        }
+        if (q.url === "/api/escrow/lock") {
+          const buyer = String(d.buyer || "").trim(), esc = db.escrows.find(e => e.id === d.id && e.status === "LOCKED");
+          if (!buyer || !esc) throw new Error("OFFER_NOT_AVAILABLE");
+          if (esc.seller === buyer) throw new Error("NO_SELF_BUY");
+          const active = esc.lockUntil && Date.now() < esc.lockUntil;
+          if (active && esc.lockedBy !== buyer) throw new Error("OFFER_RESERVED_BY_ANOTHER_BUYER");
+          esc.lockedBy = buyer; esc.lockUntil = Date.now() + 30 * 60 * 1000;
+          save(); bc(); r.writeHead(200, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok: true }));
+        }
+        if (q.url === "/api/escrow/relist") {
+          const user = String(d.user || "").trim(), esc = db.escrows.find(e => e.id === d.id && e.status === "LOCKED");
+          if (!esc || esc.seller !== user) throw new Error("NOT_YOUR_OFFER");
+          delete esc.lockedBy; delete esc.lockUntil; save(); bc();
+          r.writeHead(200, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok: true }));
         }
         if (q.url === "/api/escrow/cancel") {
           const user = String(d.user || "").trim(), idx = db.escrows.findIndex(e => e.id === d.id && e.status === "LOCKED");
