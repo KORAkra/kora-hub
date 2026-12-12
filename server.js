@@ -2,7 +2,7 @@ const http = require("http"), https = require("https"), fs = require("fs"), cryp
 const DB = "./ecosystem.json", TREASURY = "KORA_6160066FC411A1E9D20CB4D423C107A1325D6F";
 const KORA_NODE = process.env.KORA_NODE_URL || "http://localhost:3000";
 const MONEDAS = ["SOL", "USDC", "USDT", "ETH", "BNB", "POL", "BTC", "LTC"];
-const EVM_RPC = { ETH: "https://cloudflare-eth.com", BNB: "https://binance.org", POL: "https://polygon-rpc.com", USDT: "https://polygon-rpc.com" };
+const EVM_RPC = { ETH: "https://cloudflare-eth.com", BNB: "https://binance.org", POL: "https://" + "polygon-bor-rpc." + "publicnode.com", USDT: "https://" + "polygon-bor-rpc." + "publicnode.com" };
 let db = fs.existsSync(DB) ? JSON.parse(fs.readFileSync(DB, "utf8")) : { users: {}, usedKoraTxs: [], withdrawals: [], escrows: [], trades: [], chains: [] };
 const save = () => fs.writeFileSync(DB, JSON.stringify(db, null, 2));
 const uGet = u => (db.users[u] = db.users[u] || { bal: 0 });
