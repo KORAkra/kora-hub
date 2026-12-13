@@ -1,6 +1,6 @@
 const http = require("http"), https = require("https"), fs = require("fs"), crypto = require("crypto"), WS = require("ws");
 const DB = "./ecosystem.json", TREASURY = "KORA_6160066FC411A1E9D20CB4D423C107A1325D6F";
-const KORA_NODE = process.env.KORA_NODE_URL || "http://localhost:3000";
+const KORA_NODE = process.env.KORA_KORA_NODE || "http://localhost:3000";
 const MONEDAS = ["SOL", "USDC", "USDT", "ETH", "BNB", "POL", "BTC", "LTC"];
 const EVM_RPC = { ETH: "https://" + "ethereum-rpc." + "publicnode.com", BNB: "https://binance.org", POL: "https://" + "polygon-bor-rpc." + "publicnode.com", USDT: "https://" + "polygon-bor-rpc." + "publicnode.com" };
 let db = fs.existsSync(DB) ? JSON.parse(fs.readFileSync(DB, "utf8")) : { users: {}, usedKoraTxs: [], withdrawals: [], escrows: [], trades: [], chains: [] };
@@ -161,7 +161,7 @@ async function enviarKoraReal(toAddr, amountKra) {
   const pkcs8Hex = "3041020100301306072a8648ce3d020106082a8648ce3d030107042730250201010420" + dHex;
   const privObj = crypto.createPrivateKey({ key: Buffer.from(pkcs8Hex, "hex"), format: "der", type: "pkcs8" });
 
-  const st = await fetchJson(NODE_URL + "/api/estado");
+  const st = await fetchJson(KORA_NODE + "/api/estado");
   if (!st || !st.chainId) return { ok: false, error: "NODE_UNREACHABLE" };
   const nc = Number(st.nonces?.[fromAddr] || 0);
   const c = BigInt(Math.round(amountKra * 1e8));
@@ -172,7 +172,7 @@ async function enviarKoraReal(toAddr, amountKra) {
   const sig = crypto.sign("sha256", Buffer.from(msg), { key: privObj, dsaEncoding: "ieee-p1363" }).toString("hex");
   const tx = { e: fromAddr, pub: spkiHex, r: toAddr, c: c.toString(), f: f.toString(), nonce: nc, sig };
   const body = JSON.stringify(tx);
-  const res = await fetchJson(NODE_URL + "/api/tx", { method: "POST", headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) }, body });
+  const res = await fetchJson(KORA_NODE + "/api/tx", { method: "POST", headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) }, body });
   return res && res.ok ? { ok: true, txId: res.id } : { ok: false, error: res?.code || "TX_REJECTED" };
 }
 
@@ -202,27 +202,21 @@ const srv = http.createServer((q, r) => {
       try {
         const d = JSON.parse(bd);
         if (q.url === "/api/auth/verify") { const ok = checkOwner(d.user, d.privKey); r.writeHead(200, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok, error: ok ? null : "INVALID_PRIVATE_KEY_FOR_ADDRESS" })); }
-        if (q.url === "/api/withdraw/request") { if (!checkOwner(d.user, d.privKey)) throw new Error("INVALID_PRIVATE_KEY_FOR_ADDRESS"); if (!checkOwner(d.user, d.privKey)) throw new Error("INVALID_PRIVATE_KEY_FOR_ADDRESS");
-          const user = String(d.user || "").trim(), amt = Number(d.amt);
-          if (!user.startsWith("KORA_") || user.length !== 43 || !(amt >= 1)) throw new Error("INVALID_ADDRESS_OR_MIN_1_KRA");
-          const u = uGet(user); if (u.bal < amt) throw new Error("INSUFFICIENT_KRA_BALANCE");
+        if (q.url === "/api/withdraw/request") {
+          const user = String(d.user || "").trim();
+          if (!checkOwner(user, d.privKey)) throw new Error("INVALID_PRIVATE_KEY_FOR_ADDRESS");
+          const amt = Number(d.amount ?? d.amt ?? d.qty ?? 0);
+          const u = uGet(user);
+          if (amt < 1 || u.bal < amt) throw new Error("INSUFFICIENT_KRA");
           const fee = amt * 0.01, netAmt = amt - fee;
-          u.bal -= amt; uGet(TREASURY).bal += fee;
-          db.withdrawals = db.withdrawals || [];
           const sent = await enviarKoraReal(user, netAmt);
           if (!sent.ok) throw new Error("ONCHAIN_PAYOUT_FAILED: " + sent.error);
+          u.bal -= amt;
+          uGet(TREASURY).bal += fee;
           db.withdrawals.unshift({ id: crypto.randomUUID().slice(0, 8), user, amount: amt, fee, netAmount: netAmt, txId: sent.txId, status: "SENT_ONCHAIN", ts: Date.now() });
-          save(); bc(); r.writeHead(200, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok: true }));
-        }
-        if (q.url === "/api/deposit/verify") {
-          const user = String(d.user || "").trim(), txHash = String(d.txHash || "").trim().toLowerCase();
-          if (!user || txHash.length !== 64) throw new Error("INVALID_KORA_HASH");
-          if (db.usedKoraTxs.includes(txHash)) throw new Error("TX_ALREADY_CREDITED");
-          const st = await fetchJson(KORA_NODE + "/api/estado");
-          const tx = (st.cadena || []).find(x => x.t === "E" && x.h === txHash && x.r === TREASURY);
-          if (!tx) throw new Error("TX_NOT_CONFIRMED_YET_MINE_1_BLOCK");
-          db.usedKoraTxs.push(txHash); uGet(user).bal += Number(tx.c);
-          save(); bc(); r.writeHead(200, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok: true, credited: Number(tx.c) }));
+          save();
+          r.writeHead(200, { "Content-Type": "application/json" });
+          return r.end(JSON.stringify({ ok: true, txId: sent.txId, netAmount: netAmt, fee }));
         }
         if (q.url === "/api/escrow/create") { if (!checkOwner(d.seller, d.privKey)) throw new Error("INVALID_PRIVATE_KEY_FOR_ADDRESS"); if (!checkOwner(d.seller, d.privKey)) throw new Error("INVALID_PRIVATE_KEY_FOR_ADDRESS");
           const seller = String(d.seller || "").trim(), payAddr = String(d.payAddr || "").trim();
