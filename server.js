@@ -1,5 +1,5 @@
 const http = require("http"), https = require("https"), fs = require("fs"), crypto = require("crypto"), WS = require("ws");
-const DB = "./ecosystem.json", TREASURY = "KORA_6160066FC411A1E9D20CB4D423C107A1325D6F";
+const DB = "./ecosystem.json", TREASURY = "KORA_E08A5C57F4DE5786EA0566F4E12DCB88494C91";
 const KORA_NODE = process.env.KORA_KORA_NODE || "http://localhost:3000";
 const MONEDAS = ["SOL", "USDC", "USDT", "ETH", "BNB", "POL", "BTC", "LTC"];
 const EVM_RPC = { ETH: "https://" + "ethereum-rpc." + "publicnode.com", BNB: "https://binance.org", POL: "https://" + "polygon-bor-rpc." + "publicnode.com", USDT: "https://" + "polygon-bor-rpc." + "publicnode.com" };
