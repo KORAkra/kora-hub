@@ -1,0 +1,244 @@
+{
+  "users": {
+    "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726": {
+      "bal": 6498.213651826751
+    },
+    "KORA_009CE827116456ABC48792DFCD5129C799728F": {
+      "bal": 101.82473385683582
+    },
+    "KORA_6160066FC411A1E9D20CB4D423C107A1325D6F": {
+      "bal": 1.5800000000000005
+    }
+  },
+  "usedKoraTxs": [
+    "85f3bdf746166879f98085a63e47ab25113592d1a05bed34df3ce099279ae90b",
+    "05d3ab2a0953ffdc73075e78e0704666ec56077753dd0b5714c0f0aa89689909",
+    "0047735e2f9bbefb0bb0324a5489f64985b888e38b89f80da6eb74edda62c397",
+    "674d0fdf99807dd319a643be5a2857180077bb3c89aa681def0a4a91cb4712f1",
+    "d3be94f77b28b65f6203c953c7f0c1e20eb035f882867af137e94270a2ce901c"
+  ],
+  "escrows": [
+    {
+      "id": "ed6b8422",
+      "seller": "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726",
+      "payAddr": "DFQfTyeEhL4kCmiFExkAj9fvPH7qFCSV6ezERnL8he4D",
+      "sellAsset": "KRA",
+      "sellTicker": "KRA",
+      "kraQty": 100,
+      "askQty": 0.017,
+      "askToken": "SOL",
+      "status": "LOCKED",
+      "ts": 1797145949391
+    }
+  ],
+  "trades": [
+    {
+      "sellAsset": "KRA",
+      "sellTicker": "KRA",
+      "kraQty": 119,
+      "askQty": 119,
+      "askToken": "POL",
+      "unitPrice": 1,
+      "seller": "KORA_6160066FC411A1E9D20CB4D423C107A1325D6F",
+      "buyer": "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726",
+      "txSig": "0xeb151a7fdd5471fbec9c3ab2f7caed3c3b126ce105d1afee253528b38f1d293e",
+      "ts": 1797068335452
+    },
+    {
+      "sellAsset": "KRA",
+      "sellTicker": "KRA",
+      "kraQty": 118,
+      "askQty": 0.116,
+      "askToken": "SOL",
+      "unitPrice": 0.0009830508474576271,
+      "seller": "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726",
+      "buyer": "KORA_6160066FC411A1E9D20CB4D423C107A1325D6F",
+      "txSig": "RcNdB24CePFoCnRmesM7vnsGVGjaLGPaX2qyDxumxeJxq8uEceWy7HDa5NiMuJYS9k9oAkrwrZ2qkimHG77Fmpd",
+      "ts": 1797064378735
+    },
+    {
+      "sellAsset": "KRA",
+      "sellTicker": "KRA",
+      "kraQty": 119,
+      "askQty": 0.00006,
+      "askToken": "BTC",
+      "unitPrice": 5.042016806722689e-7,
+      "seller": "KORA_6160066FC411A1E9D20CB4D423C107A1325D6F",
+      "buyer": "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726",
+      "txSig": "37f34a75720372b6ec3eca50b813b3fdf760577f030f1654f2e11d437508207e",
+      "ts": 1797061721229
+    },
+    {
+      "sellAsset": "KRA",
+      "sellTicker": "KRA",
+      "kraQty": 68,
+      "askQty": 0.00005,
+      "askToken": "BTC",
+      "unitPrice": 7.352941176470589e-7,
+      "seller": "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726",
+      "buyer": "KORA_6160066FC411A1E9D20CB4D423C107A1325D6F",
+      "txSig": "9b4957f0b91a0a9bb37aa637788b7038156b392d436d6bc590c0b75ab10c5049",
+      "ts": 1797054593475
+    },
+    {
+      "sellAsset": "KRA",
+      "sellTicker": "KRA",
+      "kraQty": 50,
+      "askQty": 1.5,
+      "askToken": "USDC",
+      "unitPrice": 0.03,
+      "seller": "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726",
+      "buyer": "KORA_6160066FC411A1E9D20CB4D423C107A1325D6F",
+      "txSig": "ifqRW5wJsZpsfzSiRZqS6kCzpebuhD6hWh9k4U8UnQKyfMGa7Kxm67KxxZvzzscc2gTyv3etkztYFXgwmRpDCWX",
+      "ts": 1797047680784
+    },
+    {
+      "sellAsset": "KRA",
+      "sellTicker": "KRA",
+      "kraQty": 120,
+      "askQty": 0.012,
+      "askToken": "SOL",
+      "unitPrice": 0.0001,
+      "seller": "KORA_6160066FC411A1E9D20CB4D423C107A1325D6F",
+      "buyer": "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726",
+      "txSig": "4ade8MVJXFKJNj2m1ytFBEuqECCDSYtErpyzecgAf41G1PvBw6pgv5gNZt9BZ37ba1VSDejS6DMvdjjE8mZVHofx",
+      "ts": 1797030993811
+    },
+    {
+      "sellAsset": "KRA",
+      "sellTicker": "KRA",
+      "kraQty": 120,
+      "askQty": 0.011,
+      "askToken": "SOL",
+      "unitPrice": 0.00009166666666666667,
+      "seller": "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726",
+      "buyer": "KORA_6160066FC411A1E9D20CB4D423C107A1325D6F",
+      "txSig": "57iYVie6e2TZX7FqGxu2vAGuKpzn4EfN6LkqNR8QbN9HJedxqZSAqRy3b8oghFFzv76KYK6i9FR9hEpicAw6fEo1",
+      "ts": 1797030757273
+    },
+    {
+      "sellAsset": "KRA",
+      "sellTicker": "KRA",
+      "kraQty": 100,
+      "askQty": 0.01,
+      "askToken": "SOL",
+      "unitPrice": 0.0001,
+      "seller": "KORA_6160066FC411A1E9D20CB4D423C107A1325D6F",
+      "buyer": "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726",
+      "txSig": "5LvkSH5vUaKPGThWHsk5eY8x2F4N1A5jndsBhE38oNq1t8HsSK16KfEmsqFJbnJkK2pgNaf8HenCgy4U2bZKn4Ln",
+      "ts": 1797026219844
+    },
+    {
+      "sellAsset": "KRA",
+      "sellTicker": "KRA",
+      "kraQty": 100,
+      "askQty": 0.01,
+      "askToken": "SOL",
+      "unitPrice": 0.0001,
+      "seller": "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726",
+      "buyer": "KORA_6160066FC411A1E9D20CB4D423C107A1325D6F",
+      "txSig": "2FBq89ayqud65PRDPmAXrVQg8f3pRobSXjo62MZArCMXVZKZ1rBdaRdvDC4nziM88fRoW3m5YM9FmZN7crwZmCmW",
+      "ts": 1797023201434
+    }
+  ],
+  "chains": [
+    {
+      "id": "SYCON-MAINNET-FB12",
+      "name": "Sycon",
+      "ticker": "SYCON",
+      "logo": "data:image/webp;base64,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",
+      "creator": "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726",
+      "vKra": 536.4266143164127,
+      "vTok": 932093.9466010043,
+      "realKra": 36.426614316412866,
+      "k": 500000000,
+      "holders": {
+        "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726": 67906.05339899575
+      },
+      "history": [
+        0.0005,
+        0.00051999602,
+        0.0005403840799999999,
+        0.0005,
+        0.00051999602,
+        0.0005199854143234113,
+        0.0005403732684070874,
+        0.0005611531624907634,
+        0.0005611412730832073,
+        0.0005823129849525851,
+        0.0005823004167643922,
+        0.0005599176679656861,
+        0.0006695822177512082,
+        0.0006695047388999236,
+        0.0005755070250939389
+      ],
+      "ts": 1796908876321,
+      "tape": [
+        {
+          "side": "SELL",
+          "user": "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726",
+          "kra": 41.72975835224076,
+          "tok": 67906.06,
+          "price": 0.0005755070250939389,
+          "ts": 1796950239932
+        },
+        {
+          "side": "SELL",
+          "user": "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726",
+          "kra": 0.033142402121716256,
+          "tok": 50,
+          "price": 0.0006695047388999236,
+          "ts": 1796950220683
+        },
+        {
+          "side": "BUY",
+          "user": "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726",
+          "kra": 50,
+          "tok": 80842.76470712433,
+          "price": 0.0006695822177512082,
+          "ts": 1796950210747
+        },
+        {
+          "side": "SELL",
+          "user": "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726",
+          "kra": 10.367282970495305,
+          "tok": 18339.78,
+          "price": 0.0005599176679656861,
+          "ts": 1796949015412
+        },
+        {
+          "side": "SELL",
+          "user": "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726",
+          "kra": 0.005764836338154282,
+          "tok": 10,
+          "price": 0.0005823004167643922,
+          "ts": 1796949004638
+        },
+        {
+          "side": "BUY",
+          "user": "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726",
+          "kra": 10,
+          "tok": 17318.921780977398,
+          "price": 0.0005823129849525851,
+          "ts": 1796948998417
+        }
+      ]
+    }
+  ],
+  "withdrawals": [
+    {
+      "id": "83f03e58",
+      "to": "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726",
+      "amt": 11.7,
+      "status": "PENDING_PAYOUT",
+      "ts": 1797026619454
+    },
+    {
+      "id": "a7830431",
+      "to": "KORA_67E3DA2D4280CE14517D5369399EA4F8AAE726",
+      "amt": 100,
+      "status": "PENDING_PAYOUT",
+      "ts": 1797026439637
+    }
+  ]
+}
