@@ -201,7 +201,7 @@ async function pullHubFromSupabase() {
     const rows = await r.json();
     if (Array.isArray(rows) && rows[0] && rows[0].data) {
       Object.assign(db, rows[0].data);
-      fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
+      fs.writeFileSync("ecosystem.json", JSON.stringify(db, null, 2));
       console.log("SUPABASE HUB SYNCED ✔");
     } else {
       pushHubToSupabase();
