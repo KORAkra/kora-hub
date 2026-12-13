@@ -176,6 +176,40 @@ async function enviarKoraReal(toAddr, amountKra) {
   return res && res.ok ? { ok: true, txId: res.id } : { ok: false, error: res?.code || "TX_REJECTED" };
 }
 
+
+const SB_URL = String(process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+const SB_KEY = String(process.env.SUPABASE_KEY || "").trim();
+let sbTimer = null;
+function sbHeaders() {
+  return { "apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates" };
+}
+function pushHubToSupabase() {
+  if (!SB_URL || !SB_KEY) return;
+  clearTimeout(sbTimer);
+  sbTimer = setTimeout(() => {
+    fetch(SB_URL + "/rest/v1/kora_store", {
+      method: "POST",
+      headers: sbHeaders(),
+      body: JSON.stringify([{ id: "kora_hub", data: db, updated_at: new Date().toISOString() }])
+    }).catch(() => {});
+  }, 800);
+}
+async function pullHubFromSupabase() {
+  if (!SB_URL || !SB_KEY) return;
+  try {
+    const r = await fetch(SB_URL + "/rest/v1/kora_store?id=eq.kora_hub&select=data", { headers: sbHeaders() });
+    const rows = await r.json();
+    if (Array.isArray(rows) && rows[0] && rows[0].data) {
+      Object.assign(db, rows[0].data);
+      fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
+      console.log("SUPABASE HUB SYNCED ✔");
+    } else {
+      pushHubToSupabase();
+      console.log("SUPABASE HUB SEEDED ✔");
+    }
+  } catch (e) { console.log("SUPABASE HUB ERR:", e.message); }
+}
+
 const srv = http.createServer((q, r) => {
   r.setHeader("Access-Control-Allow-Origin", "*");
   if (q.method === "GET" && q.url === "/") { r.writeHead(200, { "Content-Type": "text/html;charset=utf-8" }); return r.end(fs.readFileSync("./index.html", "utf8")); }
@@ -290,4 +324,4 @@ const srv = http.createServer((q, r) => {
 });
 const wss = new WS.Server({ server: srv });
 const bc = () => wss.clients.forEach(c => { if (c.readyState === 1) c.send("SYNC"); });
-srv.listen(process.env.PORT || 3001, "0.0.0.0", () => console.log("KORA HUB PURE P2P & LAYER-1 FACTORY ACTIVE ON 3001"));
+pullHubFromSupabase().finally(() => srv.listen(process.env.PORT || 3001, "0.0.0.0", () => console.log("KORA HUB PURE P2P & LAYER-1 FACTORY ACTIVE ON 3001")));
