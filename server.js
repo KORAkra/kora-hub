@@ -133,6 +133,49 @@ async function verificarPagoExterno(moneda, txId, payAddr, askQty) {
   } catch (e) { return false; }
 }
 
+function checkOwner(addr, privSeed) {
+  try {
+    const clean = String(privSeed || "").trim();
+    if (!clean) return false;
+    const N = BigInt("0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551");
+    const sb = crypto.createHash("sha256").update("KORA_ECDSA_" + clean).digest("hex");
+    const d = (BigInt("0x" + sb) % (N - 1n)) + 1n;
+    const ecdh = crypto.createECDH("prime256v1");
+    ecdh.setPrivateKey(Buffer.from(d.toString(16).padStart(64, "0"), "hex"));
+    const spkiHex = "3059301306072a8648ce3d020106082a8648ce3d030107034200" + ecdh.getPublicKey("hex", "uncompressed");
+    return ("KORA_" + crypto.createHash("sha256").update(spkiHex).digest("hex").toUpperCase().slice(0, 38)) === String(addr || "").trim();
+  } catch (e) { return false; }
+}
+
+async function enviarKoraReal(toAddr, amountKra) {
+  const seed = String(process.env.TREASURY_PRIV_KEY || "").trim();
+  if (!seed) return { ok: false, error: "TREASURY_PRIV_KEY_NOT_SET" };
+  const N = BigInt("0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551");
+  const sb = crypto.createHash("sha256").update("KORA_ECDSA_" + seed).digest("hex");
+  const dHex = ((BigInt("0x" + sb) % (N - 1n)) + 1n).toString(16).padStart(64, "0");
+  const ecdh = crypto.createECDH("prime256v1");
+  ecdh.setPrivateKey(Buffer.from(dHex, "hex"));
+  const pubUncomp = ecdh.getPublicKey("hex", "uncompressed");
+  const spkiHex = "3059301306072a8648ce3d020106082a8648ce3d030107034200" + pubUncomp;
+  const fromAddr = "KORA_" + crypto.createHash("sha256").update(spkiHex).digest("hex").toUpperCase().slice(0, 38);
+  const pkcs8Hex = "3041020100301306072a8648ce3d020106082a8648ce3d030107042730250201010420" + dHex;
+  const privObj = crypto.createPrivateKey({ key: Buffer.from(pkcs8Hex, "hex"), format: "der", type: "pkcs8" });
+
+  const st = await fetchJson(NODE_URL + "/api/estado");
+  if (!st || !st.chainId) return { ok: false, error: "NODE_UNREACHABLE" };
+  const nc = Number(st.nonces?.[fromAddr] || 0);
+  const c = BigInt(Math.round(amountKra * 1e8));
+  const minFee = BigInt(st.minFee || "100000");
+  const fCalc = (c * 5n) / 1000n;
+  const f = fCalc > minFee ? fCalc : minFee;
+  const msg = st.chainId + ":" + fromAddr + ":" + toAddr + ":" + c.toString() + ":" + f.toString() + ":" + nc;
+  const sig = crypto.sign("sha256", Buffer.from(msg), { key: privObj, dsaEncoding: "ieee-p1363" }).toString("hex");
+  const tx = { e: fromAddr, pub: spkiHex, r: toAddr, c: c.toString(), f: f.toString(), nonce: nc, sig };
+  const body = JSON.stringify(tx);
+  const res = await fetchJson(NODE_URL + "/api/tx", { method: "POST", headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) }, body });
+  return res && res.ok ? { ok: true, txId: res.id } : { ok: false, error: res?.code || "TX_REJECTED" };
+}
+
 const srv = http.createServer((q, r) => {
   r.setHeader("Access-Control-Allow-Origin", "*");
   if (q.method === "GET" && q.url === "/") { r.writeHead(200, { "Content-Type": "text/html;charset=utf-8" }); return r.end(fs.readFileSync("./index.html", "utf8")); }
@@ -158,14 +201,17 @@ const srv = http.createServer((q, r) => {
     q.on("end", async () => {
       try {
         const d = JSON.parse(bd);
-        if (q.url === "/api/withdraw/request") {
+        if (q.url === "/api/auth/verify") { const ok = checkOwner(d.user, d.privKey); r.writeHead(200, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok, error: ok ? null : "INVALID_PRIVATE_KEY_FOR_ADDRESS" })); }
+        if (q.url === "/api/withdraw/request") { if (!checkOwner(d.user, d.privKey)) throw new Error("INVALID_PRIVATE_KEY_FOR_ADDRESS"); if (!checkOwner(d.user, d.privKey)) throw new Error("INVALID_PRIVATE_KEY_FOR_ADDRESS");
           const user = String(d.user || "").trim(), amt = Number(d.amt);
           if (!user.startsWith("KORA_") || user.length !== 43 || !(amt >= 1)) throw new Error("INVALID_ADDRESS_OR_MIN_1_KRA");
           const u = uGet(user); if (u.bal < amt) throw new Error("INSUFFICIENT_KRA_BALANCE");
           const fee = amt * 0.01, netAmt = amt - fee;
           u.bal -= amt; uGet(TREASURY).bal += fee;
           db.withdrawals = db.withdrawals || [];
-          db.withdrawals.unshift({ id: crypto.randomUUID().slice(0, 8), to: user, grossAmt: amt, fee, netAmt, status: "PENDING_PAYOUT", ts: Date.now() });
+          const sent = await enviarKoraReal(user, netAmt);
+          if (!sent.ok) throw new Error("ONCHAIN_PAYOUT_FAILED: " + sent.error);
+          db.withdrawals.unshift({ id: crypto.randomUUID().slice(0, 8), user, amount: amt, fee, netAmount: netAmt, txId: sent.txId, status: "SENT_ONCHAIN", ts: Date.now() });
           save(); bc(); r.writeHead(200, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok: true }));
         }
         if (q.url === "/api/deposit/verify") {
@@ -178,7 +224,7 @@ const srv = http.createServer((q, r) => {
           db.usedKoraTxs.push(txHash); uGet(user).bal += Number(tx.c);
           save(); bc(); r.writeHead(200, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok: true, credited: Number(tx.c) }));
         }
-        if (q.url === "/api/escrow/create") {
+        if (q.url === "/api/escrow/create") { if (!checkOwner(d.seller, d.privKey)) throw new Error("INVALID_PRIVATE_KEY_FOR_ADDRESS"); if (!checkOwner(d.seller, d.privKey)) throw new Error("INVALID_PRIVATE_KEY_FOR_ADDRESS");
           const seller = String(d.seller || "").trim(), payAddr = String(d.payAddr || "").trim();
           const sellAsset = String(d.sellAsset || "KRA").trim();
           const kraQty = Number(d.kraQty), askQty = Number(d.askQty), askToken = String(d.askToken || "SOL").toUpperCase();
@@ -205,13 +251,13 @@ const srv = http.createServer((q, r) => {
           esc.lockedBy = buyer; esc.lockUntil = Date.now() + 30 * 60 * 1000;
           save(); bc(); r.writeHead(200, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok: true }));
         }
-        if (q.url === "/api/escrow/relist") {
+        if (q.url === "/api/escrow/relist") { if (!checkOwner(d.user, d.privKey)) throw new Error("INVALID_PRIVATE_KEY_FOR_ADDRESS"); if (!checkOwner(d.user, d.privKey)) throw new Error("INVALID_PRIVATE_KEY_FOR_ADDRESS");
           const user = String(d.user || "").trim(), esc = db.escrows.find(e => e.id === d.id && e.status === "LOCKED");
           if (!esc || esc.seller !== user) throw new Error("NOT_YOUR_OFFER");
           delete esc.lockedBy; delete esc.lockUntil; save(); bc();
           r.writeHead(200, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok: true }));
         }
-        if (q.url === "/api/escrow/cancel") {
+        if (q.url === "/api/escrow/cancel") { if (!checkOwner(d.user, d.privKey)) throw new Error("INVALID_PRIVATE_KEY_FOR_ADDRESS"); if (!checkOwner(d.user, d.privKey)) throw new Error("INVALID_PRIVATE_KEY_FOR_ADDRESS");
           const user = String(d.user || "").trim(), idx = db.escrows.findIndex(e => e.id === d.id && e.status === "LOCKED");
           if (idx === -1) throw new Error("OFFER_NOT_FOUND");
           const esc = db.escrows[idx]; if (esc.seller !== user) throw new Error("NOT_YOUR_OFFER");
@@ -235,7 +281,7 @@ const srv = http.createServer((q, r) => {
           db.trades = db.trades.slice(0, 80); save(); bc();
           r.writeHead(200, { "Content-Type": "application/json" }); return r.end(JSON.stringify({ ok: true }));
         }
-        if (q.url === "/api/chain/launch") {
+        if (q.url === "/api/chain/launch") { if (!checkOwner(d.creator, d.privKey)) throw new Error("INVALID_PRIVATE_KEY_FOR_ADDRESS"); if (!checkOwner(d.creator, d.privKey)) throw new Error("INVALID_PRIVATE_KEY_FOR_ADDRESS");
           const creator = String(d.creator || "").trim(), name = String(d.name || "").trim().slice(0, 20), ticker = String(d.ticker || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
           const logo = typeof d.logo === "string" && d.logo.startsWith("data:image/") && d.logo.length < 35000 ? d.logo : "";
           if (!creator || !name || !ticker) throw new Error("FIELDS_REQUIRED");
