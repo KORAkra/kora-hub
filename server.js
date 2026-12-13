@@ -181,7 +181,7 @@ const SB_URL = String(process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SB_KEY = String(process.env.SUPABASE_KEY || "").trim();
 let sbTimer = null;
 function sbHeaders() {
-  return { "apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates" };
+  return { "apikey": SB_KEY, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates" };
 }
 function pushHubToSupabase() {
   if (!SB_URL || !SB_KEY) return;
