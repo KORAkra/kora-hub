@@ -69,9 +69,11 @@ async function getUsdPrice(tok) {
   return usdCache.p[tok] || 1;
 }
 
-async function verificarPagoExterno(moneda, txId) {
+async function verificarPagoExterno(moneda, txId, payAddr, askQty) {
   const id = String(txId || "").trim();
-  if (id.length < 32) return false;
+  const dest = String(payAddr || "").trim();
+  const minAmt = Number(askQty || 0);
+  if (id.length < 20 || !dest || minAmt <= 0) return false;
   try {
     if (moneda === "SOL" || moneda === "USDC") {
       const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getTransaction", params: [id, { encoding: "json", commitment: "confirmed", maxSupportedTransactionVersion: 0 }] });
@@ -79,20 +81,56 @@ async function verificarPagoExterno(moneda, txId) {
       for (const rpc of rpcs) {
         try {
           const j = await fetchJson(rpc, { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": "Mozilla/5.0", "Content-Length": Buffer.byteLength(body) }, body });
-          if (j && j.result && j.result.meta && j.result.meta.err === null) return true;
+          const res = j && j.result;
+          if (!res || !res.meta || res.meta.err !== null) continue;
+          if (moneda === "SOL") {
+            const keys = (res.transaction?.message?.accountKeys || []).map(k => typeof k === "string" ? k : k.pubkey);
+            const idx = keys.indexOf(dest);
+            if (idx !== -1) {
+              const diff = ((res.meta.postBalances[idx] || 0) - (res.meta.preBalances[idx] || 0)) / 1e9;
+              if (diff >= minAmt * 0.99) return true;
+            }
+          } else {
+            const post = res.meta.postTokenBalances || [], pre = res.meta.preTokenBalances || [];
+            for (const p of post) {
+              if (p.owner === dest) {
+                const prev = pre.find(x => x.accountIndex === p.accountIndex);
+                const diff = (Number(p.uiTokenAmount?.uiAmount || 0)) - (Number(prev?.uiTokenAmount?.uiAmount || 0));
+                if (diff >= minAmt * 0.99) return true;
+              }
+            }
+          }
         } catch (e) {}
       }
       return false;
     }
-    if (EVM_RPC[moneda]) {
-      const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionReceipt", params: [id] });
-      const j = await fetchJson(EVM_RPC[moneda], { method: "POST", headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) }, body });
-      return Boolean(j.result && j.result.status === "0x1");
+    if (moneda === "ETH" || moneda === "POL") {
+      const rpc = moneda === "ETH" ? ("https://" + "ethereum-rpc." + "publicnode.com") : ("https://" + "polygon-bor-rpc." + "publicnode.com");
+      const b1 = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionReceipt", params: [id] });
+      const rec = await fetchJson(rpc, { method: "POST", headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(b1) }, body: b1 });
+      if (!rec || !rec.result || rec.result.status !== "0x1") return false;
+      const b2 = JSON.stringify({ jsonrpc: "2.0", id: 2, method: "eth_getTransactionByHash", params: [id] });
+      const tx = await fetchJson(rpc, { method: "POST", headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(b2) }, body: b2 });
+      const t = tx && tx.result;
+      if (!t || String(t.to || "").toLowerCase() !== dest.toLowerCase()) return false;
+      const valEth = Number(BigInt(t.value || "0x0")) / 1e18;
+      return valEth >= minAmt * 0.99;
     }
-    if (moneda === "BTC") { const j = await fetchJson("https://mempool.space" + "/api" + "/tx/" + id.toLowerCase()); return Boolean(j && j.txid === id.toLowerCase().toLowerCase()); }
-    if (moneda === "LTC") { const j = await fetchJson("https://litecoinspace.org" + "/api" + "/tx/" + id.toLowerCase()); return Boolean(j && j.txid === id); }
+    if (moneda === "BTC") {
+      const h = id.toLowerCase();
+      for (const u of ["https://" + "mempool.space" + "/api/tx/" + h, "https://" + "blockstream.info" + "/api/tx/" + h]) {
+        try {
+          const j = await fetchJson(u);
+          if (j && j.txid === h && Array.isArray(j.vout)) {
+            const sats = j.vout.filter(v => v.scriptpubkey_address === dest).reduce((a, v) => a + (v.value || 0), 0);
+            if ((sats / 1e8) >= minAmt * 0.99) return true;
+          }
+        } catch (e) {}
+      }
+      return false;
+    }
+    return false;
   } catch (e) { return false; }
-  return false;
 }
 
 const srv = http.createServer((q, r) => {
@@ -187,7 +225,7 @@ const srv = http.createServer((q, r) => {
           if (!buyer || idx === -1) throw new Error("OFFER_NOT_AVAILABLE");
           const esc = db.escrows[idx]; if (esc.seller === buyer) throw new Error("NO_SELF_BUY");
           if (db.trades.some(t => t.txSig === txSig)) throw new Error("PAYMENT_HASH_ALREADY_USED");
-          if (!(await verificarPagoExterno(esc.askToken, txSig))) throw new Error("PAYMENT_NOT_CONFIRMED_ON_" + esc.askToken);
+          if (!(await verificarPagoExterno(esc.askToken, txSig, esc.payAddr, esc.askQty))) throw new Error("PAYMENT_NOT_CONFIRMED_ON_" + esc.askToken);
           if (!esc.sellAsset || esc.sellAsset === "KRA") {
             const fee = esc.kraQty * 0.01, netKra = esc.kraQty - fee;
             uGet(buyer).bal += netKra; uGet(TREASURY).bal += fee;
